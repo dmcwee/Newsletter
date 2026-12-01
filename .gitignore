@@ -4,3 +4,10 @@ TCOE * - Community Newsletter *.html
 * - Newsletter Content.md
 TCOE * - Quarterly Newsletter *.eml
 TCOE * - Quarterly Newsletter *.html
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+*.local
+*.tsbuildinfo

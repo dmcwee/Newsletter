@@ -1,0 +1,371 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:newsletter-studio:newsletter:v1",
+  "title": "Newsletter Studio import document",
+  "description": "Generate one JSON object matching this schema for import into Newsletter Studio. Output JSON only, without Markdown fences, commentary, or a $schema property. Include every required field; use empty strings for unknown text. Do not invent dates, metrics, URLs, or image bytes. Sections appear in email order. Prefer one of the complete theme examples to guarantee accessible colors. This is a document schema, not the generated newsletter itself.",
+  "$comment": "Standard JSON Schema checks structure, bounds, palette membership, grid counts, table dimensions, and link-label dependencies. The app additionally checks unique section IDs, unique card IDs within a section, valid URL parsing and formatted links, genuine PNG/JPEG bytes and decoded size, text contrast >= 4.5:1 for all six text/background pairs, JavaScript UTF-16 text-length limits, and a 2 MiB limit on both input JSON and its two-space-indented serialization. Passing this schema alone is not a guarantee of import acceptance. The application validator in src/model.ts is authoritative.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "subject", "preheader", "theme", "header", "sections", "footer"],
+  "properties": {
+    "version": {
+      "type": "integer",
+      "const": 1,
+      "description": "Always 1. Do not invent a newer version."
+    },
+    "subject": {
+      "$ref": "#/$defs/shortText",
+      "description": "Email subject, not a section heading. No CR, LF, or null characters.",
+      "not": { "pattern": "[\\r\\n\\u0000]" }
+    },
+    "preheader": {
+      "$ref": "#/$defs/shortText",
+      "description": "Short inbox preview text displayed beside the subject."
+    },
+    "theme": { "$ref": "#/$defs/theme" },
+    "header": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["eyebrow", "title", "subtitle"],
+      "description": "Opening header block. Omit image unless genuine embedded PNG/JPEG data is supplied.",
+      "properties": {
+        "eyebrow": { "$ref": "#/$defs/shortText", "description": "Small edition or issue label above the title." },
+        "title": { "$ref": "#/$defs/shortText", "description": "Main newsletter title; plain text." },
+        "subtitle": { "$ref": "#/$defs/plainBody", "description": "Plain-text subtitle. Newlines are preserved; formatting syntax is not interpreted." },
+        "image": { "$ref": "#/$defs/image", "description": "Optional full-height, cover-cropped image left of the header text." }
+      }
+    },
+    "sections": {
+      "type": "array",
+      "maxItems": 40,
+      "description": "Body sections in display order; zero to forty. Every section ID must be unique across this array. Do not add guide labels, editor state, or extra layout properties.",
+      "items": {
+        "oneOf": [
+          { "$ref": "#/$defs/paragraph" },
+          { "$ref": "#/$defs/metrics" },
+          { "$ref": "#/$defs/events" },
+          { "$ref": "#/$defs/table" },
+          { "$ref": "#/$defs/video" }
+        ]
+      }
+    },
+    "footer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["organization", "text", "linkLabel", "url"],
+      "description": "Closing block. Use empty strings for both linkLabel and url if no footer link is needed.",
+      "properties": {
+        "organization": { "$ref": "#/$defs/shortText" },
+        "text": { "$ref": "#/$defs/formattedBody" },
+        "linkLabel": { "$ref": "#/$defs/shortText", "description": "Visible link text. Must contain a non-whitespace character if url is nonempty." },
+        "url": { "$ref": "#/$defs/linkUrl" },
+        "image": { "$ref": "#/$defs/image", "description": "Optional uncropped image on the right, flush with the newsletter edge." }
+      },
+      "allOf": [{ "$ref": "#/$defs/labeledLink" }]
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "^[a-zA-Z0-9_-]+$",
+      "description": "Stable ID using only ASCII letters, digits, hyphens, and underscores. A UUID or descriptive slug is suitable. Section IDs must be unique; card IDs must be unique within their own section."
+    },
+    "shortText": {
+      "type": "string",
+      "maxLength": 500,
+      "description": "Plain text, at most 500 JavaScript UTF-16 code units. Empty strings are allowed. HTML is escaped, not rendered."
+    },
+    "plainBody": {
+      "type": "string",
+      "maxLength": 20000,
+      "description": "Plain text, at most 20,000 JavaScript UTF-16 code units. Escape newlines as \\n in JSON strings."
+    },
+    "formattedBody": {
+      "type": "string",
+      "maxLength": 20000,
+      "description": "Limited formatting: **bold**, *italic*, [link label](https://example.com), single newlines for line breaks, blank lines for paragraphs, and lines starting '- ' for bullets. No nested formatting, inline images, arbitrary HTML, or nested lists. Every formatting-link destination must be a nonempty safe http://, https://, or mailto: URL. HTML is displayed literally. At most 20,000 JavaScript UTF-16 code units."
+    },
+    "linkUrl": {
+      "type": "string",
+      "maxLength": 2048,
+      "description": "Empty string while drafting or when no link is needed; otherwise a full http://, https://, or mailto: URI. No credentials, spaces, control characters, or encoded CR/LF (%0A, %0D). Use real, user-supplied destinations, not fabricated links.",
+      "anyOf": [
+        { "const": "" },
+        { "format": "uri", "pattern": "^[hH][tT][tT][pP][sS]?://" },
+        { "format": "uri", "pattern": "^[mM][aA][iI][lL][tT][oO]:" }
+      ],
+      "not": { "pattern": "[\\u0000-\\u0020\\u007f]|%0[aAdD]|^[hH][tT][tT][pP][sS]?://[^/?#]*@" }
+    },
+    "videoUrl": {
+      "type": "string",
+      "maxLength": 2048,
+      "description": "Hosted video page URL. Empty is allowed while drafting; otherwise use a full http:// or https:// URI. mailto:, local file paths, video blobs, data URLs, credentials, spaces, and encoded CR/LF are forbidden.",
+      "anyOf": [
+        { "const": "" },
+        { "format": "uri", "pattern": "^[hH][tT][tT][pP][sS]?://" }
+      ],
+      "not": { "pattern": "[\\u0000-\\u0020\\u007f]|%0[aAdD]|^[hH][tT][tT][pP][sS]?://[^/?#]*@" }
+    },
+    "labeledLink": {
+      "type": "object",
+      "description": "A nonempty URL requires a nonblank visible link label.",
+      "if": { "properties": { "url": { "type": "string", "minLength": 1 } }, "required": ["url"] },
+      "then": { "properties": { "linkLabel": { "type": "string", "pattern": "\\S" } } }
+    },
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dataUrl", "alt", "width", "height"],
+      "description": "Optional embedded raster image. Do not generate fake base64, placeholder bytes, remote image URLs, paths, or null. Omit the entire image/thumbnail property unless genuine image data is available. Use a normalized PNG/JPEG with longest dimension <= 1600px and decoded file size <= 524288 bytes. WebP must first be converted to PNG; GIF/SVG are unsupported. All images share the total 2 MiB JSON budget.",
+      "properties": {
+        "dataUrl": {
+          "type": "string",
+          "maxLength": 699082,
+          "pattern": "^data:image/(?:png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$",
+          "description": "Canonical base64 encoding of a genuine PNG/JPEG file, prefixed with its matching MIME type. The app verifies bytes/signature and enforces a 512 KiB decoded limit."
+        },
+        "alt": { "$ref": "#/$defs/shortText", "description": "Describe a meaningful image. Empty is allowed for decoration. Video thumbnails fall back to their video link label." },
+        "width": { "type": "integer", "minimum": 1, "maximum": 1600, "description": "Actual encoded image width in pixels, not its desired display width." },
+        "height": { "type": "integer", "minimum": 1, "maximum": 1600, "description": "Actual encoded image height in pixels, not its desired display height." }
+      }
+    },
+    "color": {
+      "type": "string",
+      "description": "A named color token, never a hex value. It must also belong to the selected family.",
+      "enum": [
+        "white", "warmWhite", "warmLightGray", "midGray", "coolGray", "darkGray", "warmGray",
+        "lightBrown", "brown", "darkBrown", "lightYellow", "yellow", "darkYellow",
+        "lightOrange", "orange", "darkOrange", "lightRed", "red", "darkRed",
+        "lightMagenta", "magenta", "darkMagenta", "lightPurple", "purple", "darkPurple",
+        "lightBlue", "blue", "darkBlue", "lightTeal", "teal", "darkTeal",
+        "lightGreen", "green", "darkGreen", "blueBlack", "brownBlack"
+      ]
+    },
+    "theme": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["family", "roles"],
+      "description": "Copy a complete example for the requested family unless custom colors are explicitly requested. All twelve roles are required. The app requires >= 4.5:1 contrast for text/surface, headerText/header, accentText/accent, cardText/card, link/surface, and footerText/footer. Membership in a palette alone does not guarantee contrast.",
+      "properties": {
+        "family": { "type": "string", "enum": ["Human", "Vibrant", "Dimensional"] },
+        "roles": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["background", "surface", "text", "header", "headerText", "accent", "accentText", "card", "cardText", "link", "footer", "footerText"],
+          "properties": {
+            "background": { "$ref": "#/$defs/color", "description": "Outer background surrounding the newsletter." },
+            "surface": { "$ref": "#/$defs/color", "description": "Body background and data table cells." },
+            "text": { "$ref": "#/$defs/color", "description": "Body section titles, paragraphs, and data table cell text." },
+            "header": { "$ref": "#/$defs/color", "description": "Header background; does not recolor the image." },
+            "headerText": { "$ref": "#/$defs/color", "description": "Edition line, main title, and subtitle." },
+            "accent": { "$ref": "#/$defs/color", "description": "Table heading backgrounds/borders and metric/event card borders." },
+            "accentText": { "$ref": "#/$defs/color", "description": "Data table heading text, not all bold text or section titles." },
+            "card": { "$ref": "#/$defs/color", "description": "Metric and event card backgrounds." },
+            "cardText": { "$ref": "#/$defs/color", "description": "Metric/event text and links inside cards." },
+            "link": { "$ref": "#/$defs/color", "description": "Links in stories, videos, and data table cells. Card/footer links use their own text roles." },
+            "footer": { "$ref": "#/$defs/color", "description": "Footer background." },
+            "footerText": { "$ref": "#/$defs/color", "description": "Organization, closing text, and footer links." }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "family": { "const": "Human" } } },
+          "then": { "properties": { "roles": { "type": "object", "additionalProperties": { "enum": ["warmWhite", "warmLightGray", "midGray", "warmGray", "darkGray", "lightBrown", "brown", "darkBrown", "lightYellow", "yellow", "darkYellow", "orange", "darkOrange", "darkRed", "lightBlue", "darkBlue", "brownBlack"] } } } }
+        },
+        {
+          "if": { "properties": { "family": { "const": "Vibrant" } } },
+          "then": { "properties": { "roles": { "type": "object", "additionalProperties": { "enum": ["white", "warmLightGray", "coolGray", "lightYellow", "lightOrange", "orange", "lightRed", "red", "lightMagenta", "lightPurple", "purple", "lightBlue", "blue", "green"] } } } }
+        },
+        {
+          "if": { "properties": { "family": { "const": "Dimensional" } } },
+          "then": { "properties": { "roles": { "type": "object", "additionalProperties": { "enum": ["warmWhite", "warmLightGray", "warmGray", "midGray", "darkGray", "brownBlack", "blueBlack", "lightPurple", "purple", "darkPurple", "lightBlue", "blue", "darkBlue", "lightTeal", "teal", "darkTeal", "lightGreen", "darkGreen", "lightMagenta", "magenta", "darkMagenta"] } } } }
+        }
+      ],
+      "examples": [
+        {
+          "family": "Human",
+          "roles": { "background": "warmLightGray", "surface": "warmWhite", "text": "darkBrown", "header": "darkBrown", "headerText": "warmWhite", "accent": "darkOrange", "accentText": "warmWhite", "card": "lightBrown", "cardText": "brownBlack", "link": "darkRed", "footer": "warmLightGray", "footerText": "darkBrown" }
+        },
+        {
+          "family": "Vibrant",
+          "roles": { "background": "warmLightGray", "surface": "white", "text": "blue", "header": "blue", "headerText": "white", "accent": "purple", "accentText": "white", "card": "white", "cardText": "blue", "link": "blue", "footer": "white", "footerText": "blue" }
+        },
+        {
+          "family": "Dimensional",
+          "roles": { "background": "midGray", "surface": "warmWhite", "text": "blueBlack", "header": "darkPurple", "headerText": "warmWhite", "accent": "darkTeal", "accentText": "warmWhite", "card": "lightPurple", "cardText": "darkPurple", "link": "darkBlue", "footer": "blueBlack", "footerText": "warmWhite" }
+        }
+      ]
+    },
+    "paragraph": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "type", "content"],
+      "description": "Story section: an optional title followed by formatted paragraphs.",
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "title": { "$ref": "#/$defs/shortText", "description": "Section heading. Empty is allowed." },
+        "type": { "const": "paragraph" },
+        "content": { "$ref": "#/$defs/formattedBody" }
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "type", "rows", "columns", "items"],
+      "description": "Metric ribbon. Supply exactly rows * columns items in row-major order. All metric boxes in this section share a common height.",
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "title": { "$ref": "#/$defs/shortText" },
+        "type": { "const": "metrics" },
+        "rows": { "type": "integer", "minimum": 1, "maximum": 8 },
+        "columns": { "type": "integer", "minimum": 1, "maximum": 4 },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "description": "Exactly rows * columns metric cards; IDs must be unique within this array. Use blank fields in required empty cells rather than omitting cells.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "value", "label", "detail"],
+            "properties": {
+              "id": { "$ref": "#/$defs/id" },
+              "value": { "$ref": "#/$defs/shortText", "description": "Display text, such as '24', '96%', or '$1.2M'; not a JSON number. Do not fabricate metrics." },
+              "label": { "$ref": "#/$defs/shortText" },
+              "detail": { "$ref": "#/$defs/formattedBody" }
+            }
+          }
+        }
+      },
+      "allOf": [{ "$ref": "#/$defs/gridCounts" }]
+    },
+    "events": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "type", "rows", "columns", "items"],
+      "description": "Event cards in row-major order. Supply exactly rows * columns items.",
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "title": { "$ref": "#/$defs/shortText" },
+        "type": { "const": "events" },
+        "rows": { "type": "integer", "minimum": 1, "maximum": 8 },
+        "columns": { "type": "integer", "minimum": 1, "maximum": 4 },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "description": "Exactly rows * columns cards with unique IDs within this array.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "title", "when", "where", "description", "linkLabel", "url"],
+            "properties": {
+              "id": { "$ref": "#/$defs/id" },
+              "title": { "$ref": "#/$defs/shortText" },
+              "when": { "$ref": "#/$defs/shortText", "description": "Human-readable date/time, including a time zone when supplied. No fixed date format is required." },
+              "where": { "$ref": "#/$defs/shortText", "description": "Location or meeting platform." },
+              "description": { "$ref": "#/$defs/formattedBody" },
+              "linkLabel": { "$ref": "#/$defs/shortText" },
+              "url": { "$ref": "#/$defs/linkUrl" }
+            },
+            "allOf": [{ "$ref": "#/$defs/labeledLink" }]
+          }
+        }
+      },
+      "allOf": [{ "$ref": "#/$defs/gridCounts" }]
+    },
+    "table": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "type", "rows", "columns", "showHeader", "headings", "cells"],
+      "description": "Data table, not a card grid. rows counts body rows only. Always include headings with exactly columns entries, even if showHeader is false. cells must have exactly rows arrays of exactly columns strings.",
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "title": { "$ref": "#/$defs/shortText" },
+        "type": { "const": "table" },
+        "rows": { "type": "integer", "minimum": 1, "maximum": 8 },
+        "columns": { "type": "integer", "minimum": 1, "maximum": 4 },
+        "showHeader": { "type": "boolean" },
+        "headings": { "type": "array", "minItems": 1, "maxItems": 4, "items": { "$ref": "#/$defs/shortText" } },
+        "cells": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": { "type": "array", "minItems": 1, "maxItems": 4, "items": { "$ref": "#/$defs/formattedBody" } }
+        }
+      },
+      "allOf": [
+        { "if": { "properties": { "rows": { "const": 1 } } }, "then": { "properties": { "cells": { "type": "array", "minItems": 1, "maxItems": 1 } } } },
+        { "if": { "properties": { "rows": { "const": 2 } } }, "then": { "properties": { "cells": { "type": "array", "minItems": 2, "maxItems": 2 } } } },
+        { "if": { "properties": { "rows": { "const": 3 } } }, "then": { "properties": { "cells": { "type": "array", "minItems": 3, "maxItems": 3 } } } },
+        { "if": { "properties": { "rows": { "const": 4 } } }, "then": { "properties": { "cells": { "type": "array", "minItems": 4, "maxItems": 4 } } } },
+        { "if": { "properties": { "rows": { "const": 5 } } }, "then": { "properties": { "cells": { "type": "array", "minItems": 5, "maxItems": 5 } } } },
+        { "if": { "properties": { "rows": { "const": 6 } } }, "then": { "properties": { "cells": { "type": "array", "minItems": 6, "maxItems": 6 } } } },
+        { "if": { "properties": { "rows": { "const": 7 } } }, "then": { "properties": { "cells": { "type": "array", "minItems": 7, "maxItems": 7 } } } },
+        { "if": { "properties": { "rows": { "const": 8 } } }, "then": { "properties": { "cells": { "type": "array", "minItems": 8, "maxItems": 8 } } } },
+        { "if": { "properties": { "columns": { "const": 1 } } }, "then": { "properties": { "headings": { "type": "array", "minItems": 1, "maxItems": 1 }, "cells": { "type": "array", "items": { "type": "array", "minItems": 1, "maxItems": 1 } } } } },
+        { "if": { "properties": { "columns": { "const": 2 } } }, "then": { "properties": { "headings": { "type": "array", "minItems": 2, "maxItems": 2 }, "cells": { "type": "array", "items": { "type": "array", "minItems": 2, "maxItems": 2 } } } } },
+        { "if": { "properties": { "columns": { "const": 3 } } }, "then": { "properties": { "headings": { "type": "array", "minItems": 3, "maxItems": 3 }, "cells": { "type": "array", "items": { "type": "array", "minItems": 3, "maxItems": 3 } } } } },
+        { "if": { "properties": { "columns": { "const": 4 } } }, "then": { "properties": { "headings": { "type": "array", "minItems": 4, "maxItems": 4 }, "cells": { "type": "array", "items": { "type": "array", "minItems": 4, "maxItems": 4 } } } } }
+      ]
+    },
+    "video": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "type", "content", "position", "url", "linkLabel"],
+      "description": "Outlook-friendly video section: a linked thumbnail and paragraph, not an inline player. Do not add video files, embed code, iframe HTML, or grid dimensions. Thumbnail may be omitted.",
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "title": { "$ref": "#/$defs/shortText" },
+        "type": { "const": "video" },
+        "content": { "$ref": "#/$defs/formattedBody", "description": "Formatted paragraph accompanying the video." },
+        "position": { "type": "string", "enum": ["left", "right", "above"], "description": "Thumbnail/link position relative to the paragraph. On narrow screens left/right layouts stack in reading order." },
+        "url": { "$ref": "#/$defs/videoUrl" },
+        "linkLabel": { "$ref": "#/$defs/shortText", "description": "Visible text link, for example 'Watch video'. Must be nonblank if url is nonempty." },
+        "thumbnail": { "$ref": "#/$defs/image" }
+      },
+      "allOf": [{ "$ref": "#/$defs/labeledLink" }]
+    },
+    "gridCounts": {
+      "type": "object",
+      "description": "Enforces exactly rows * columns cards for every supported 1-8 by 1-4 grid.",
+      "allOf": [
+        { "if": { "properties": { "rows": { "const": 1 }, "columns": { "const": 1 } } }, "then": { "properties": { "items": { "type": "array", "minItems": 1, "maxItems": 1 } } } },
+        { "if": { "properties": { "rows": { "const": 1 }, "columns": { "const": 2 } } }, "then": { "properties": { "items": { "type": "array", "minItems": 2, "maxItems": 2 } } } },
+        { "if": { "properties": { "rows": { "const": 1 }, "columns": { "const": 3 } } }, "then": { "properties": { "items": { "type": "array", "minItems": 3, "maxItems": 3 } } } },
+        { "if": { "properties": { "rows": { "const": 1 }, "columns": { "const": 4 } } }, "then": { "properties": { "items": { "type": "array", "minItems": 4, "maxItems": 4 } } } },
+        { "if": { "properties": { "rows": { "const": 2 }, "columns": { "const": 1 } } }, "then": { "properties": { "items": { "type": "array", "minItems": 2, "maxItems": 2 } } } },
+        { "if": { "properties": { "rows": { "const": 2 }, "columns": { "const": 2 } } }, "then": { "properties": { "items": { "type": "array", "minItems": 4, "maxItems": 4 } } } },
+        { "if": { "properties": { "rows": { "const": 2 }, "columns": { "const": 3 } } }, "then": { "properties": { "items": { "type": "array", "minItems": 6, "maxItems": 6 } } } },
+        { "if": { "properties": { "rows": { "const": 2 }, "columns": { "const": 4 } } }, "then": { "properties": { "items": { "type": "array", "minItems": 8, "maxItems": 8 } } } },
+        { "if": { "properties": { "rows": { "const": 3 }, "columns": { "const": 1 } } }, "then": { "properties": { "items": { "type": "array", "minItems": 3, "maxItems": 3 } } } },
+        { "if": { "properties": { "rows": { "const": 3 }, "columns": { "const": 2 } } }, "then": { "properties": { "items": { "type": "array", "minItems": 6, "maxItems": 6 } } } },
+        { "if": { "properties": { "rows": { "const": 3 }, "columns": { "const": 3 } } }, "then": { "properties": { "items": { "type": "array", "minItems": 9, "maxItems": 9 } } } },
+        { "if": { "properties": { "rows": { "const": 3 }, "columns": { "const": 4 } } }, "then": { "properties": { "items": { "type": "array", "minItems": 12, "maxItems": 12 } } } },
+        { "if": { "properties": { "rows": { "const": 4 }, "columns": { "const": 1 } } }, "then": { "properties": { "items": { "type": "array", "minItems": 4, "maxItems": 4 } } } },
+        { "if": { "properties": { "rows": { "const": 4 }, "columns": { "const": 2 } } }, "then": { "properties": { "items": { "type": "array", "minItems": 8, "maxItems": 8 } } } },
+        { "if": { "properties": { "rows": { "const": 4 }, "columns": { "const": 3 } } }, "then": { "properties": { "items": { "type": "array", "minItems": 12, "maxItems": 12 } } } },
+        { "if": { "properties": { "rows": { "const": 4 }, "columns": { "const": 4 } } }, "then": { "properties": { "items": { "type": "array", "minItems": 16, "maxItems": 16 } } } },
+        { "if": { "properties": { "rows": { "const": 5 }, "columns": { "const": 1 } } }, "then": { "properties": { "items": { "type": "array", "minItems": 5, "maxItems": 5 } } } },
+        { "if": { "properties": { "rows": { "const": 5 }, "columns": { "const": 2 } } }, "then": { "properties": { "items": { "type": "array", "minItems": 10, "maxItems": 10 } } } },
+        { "if": { "properties": { "rows": { "const": 5 }, "columns": { "const": 3 } } }, "then": { "properties": { "items": { "type": "array", "minItems": 15, "maxItems": 15 } } } },
+        { "if": { "properties": { "rows": { "const": 5 }, "columns": { "const": 4 } } }, "then": { "properties": { "items": { "type": "array", "minItems": 20, "maxItems": 20 } } } },
+        { "if": { "properties": { "rows": { "const": 6 }, "columns": { "const": 1 } } }, "then": { "properties": { "items": { "type": "array", "minItems": 6, "maxItems": 6 } } } },
+        { "if": { "properties": { "rows": { "const": 6 }, "columns": { "const": 2 } } }, "then": { "properties": { "items": { "type": "array", "minItems": 12, "maxItems": 12 } } } },
+        { "if": { "properties": { "rows": { "const": 6 }, "columns": { "const": 3 } } }, "then": { "properties": { "items": { "type": "array", "minItems": 18, "maxItems": 18 } } } },
+        { "if": { "properties": { "rows": { "const": 6 }, "columns": { "const": 4 } } }, "then": { "properties": { "items": { "type": "array", "minItems": 24, "maxItems": 24 } } } },
+        { "if": { "properties": { "rows": { "const": 7 }, "columns": { "const": 1 } } }, "then": { "properties": { "items": { "type": "array", "minItems": 7, "maxItems": 7 } } } },
+        { "if": { "properties": { "rows": { "const": 7 }, "columns": { "const": 2 } } }, "then": { "properties": { "items": { "type": "array", "minItems": 14, "maxItems": 14 } } } },
+        { "if": { "properties": { "rows": { "const": 7 }, "columns": { "const": 3 } } }, "then": { "properties": { "items": { "type": "array", "minItems": 21, "maxItems": 21 } } } },
+        { "if": { "properties": { "rows": { "const": 7 }, "columns": { "const": 4 } } }, "then": { "properties": { "items": { "type": "array", "minItems": 28, "maxItems": 28 } } } },
+        { "if": { "properties": { "rows": { "const": 8 }, "columns": { "const": 1 } } }, "then": { "properties": { "items": { "type": "array", "minItems": 8, "maxItems": 8 } } } },
+        { "if": { "properties": { "rows": { "const": 8 }, "columns": { "const": 2 } } }, "then": { "properties": { "items": { "type": "array", "minItems": 16, "maxItems": 16 } } } },
+        { "if": { "properties": { "rows": { "const": 8 }, "columns": { "const": 3 } } }, "then": { "properties": { "items": { "type": "array", "minItems": 24, "maxItems": 24 } } } },
+        { "if": { "properties": { "rows": { "const": 8 }, "columns": { "const": 4 } } }, "then": { "properties": { "items": { "type": "array", "minItems": 32, "maxItems": 32 } } } }
+      ]
+    }
+  }
+}

@@ -1,0 +1,92 @@
+{
+  "version": 1,
+  "subject": "Example team newsletter",
+  "preheader": "Sample content showing all five supported body section types.",
+  "theme": {
+    "family": "Human",
+    "roles": {
+      "background": "warmLightGray",
+      "surface": "warmWhite",
+      "text": "darkBrown",
+      "header": "darkBrown",
+      "headerText": "warmWhite",
+      "accent": "darkOrange",
+      "accentText": "warmWhite",
+      "card": "lightBrown",
+      "cardText": "brownBlack",
+      "link": "darkRed",
+      "footer": "warmLightGray",
+      "footerText": "darkBrown"
+    }
+  },
+  "header": {
+    "eyebrow": "EXAMPLE EDITION",
+    "title": "Good things, shared.",
+    "subtitle": "A fictional sample. Replace all example content before sending."
+  },
+  "sections": [
+    {
+      "id": "story-introduction",
+      "title": "A note to our community",
+      "type": "paragraph",
+      "content": "This is **sample content** for a newsletter.\n\n- Share a verified highlight.\n- Recognize a contribution.\n- Explain what comes next."
+    },
+    {
+      "id": "metrics-highlights",
+      "title": "Example metrics",
+      "type": "metrics",
+      "rows": 1,
+      "columns": 2,
+      "items": [
+        { "id": "metric-ideas", "value": "24", "label": "Example ideas", "detail": "Fictional data for demonstration only." },
+        { "id": "metric-milestones", "value": "8", "label": "Example milestones", "detail": "Replace with a verified value." }
+      ]
+    },
+    {
+      "id": "events-upcoming",
+      "title": "Example event",
+      "type": "events",
+      "rows": 1,
+      "columns": 1,
+      "items": [
+        {
+          "id": "event-conversation",
+          "title": "Example community conversation",
+          "when": "Date and time to be confirmed",
+          "where": "Online",
+          "description": "Describe the event and who should attend.",
+          "linkLabel": "",
+          "url": ""
+        }
+      ]
+    },
+    {
+      "id": "table-next-steps",
+      "title": "What comes next",
+      "type": "table",
+      "rows": 2,
+      "columns": 2,
+      "showHeader": true,
+      "headings": ["Focus", "Next step"],
+      "cells": [
+        ["Community", "Share a story"],
+        ["Learning", "Choose a session"]
+      ]
+    },
+    {
+      "id": "video-highlights",
+      "title": "Example video",
+      "type": "video",
+      "content": "Add a verified video page URL and choose a thumbnail in the editor. The thumbnail and text link will open the video.",
+      "position": "left",
+      "url": "",
+      "linkLabel": "Watch video"
+    }
+  ],
+  "footer": {
+    "organization": "Example team",
+    "text": "Thanks for being part of our community.",
+    "linkLabel": "",
+    "url": ""
+  }
+}
