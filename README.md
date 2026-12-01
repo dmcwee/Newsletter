@@ -23,6 +23,16 @@ Open `dist\index.html` directly in a modern browser, or put it on a static HTTPS
 
 If a corporate npm proxy returns `EALLOWREMOTE` for a mirrored tarball, use your organization's approved upstream registry with `npm.cmd install --registry=<approved-registry-url>`; do not disable package or script policies. The checked-in lockfile records the registry that supplied the dependencies.
 
+## GitHub Pages hosting
+
+`.github/workflows/deploy-pages.yml` publishes the app from **newsletter-studio-app**. Every push to that branch installs the locked dependencies with Node.js 22, runs unit/editor tests, type-checks, and builds the single-file app. Deployment runs only after a successful build.
+
+In the repository's **Settings > Pages**, set **Build and deployment > Source** to **GitHub Actions**. The workflow uploads only `dist` and deploys it to the `github-pages` environment using GitHub's built-in token. No personal access token, backend, `gh-pages` branch, or committed build output is needed. If that environment has branch restrictions, allow `newsletter-studio-app`.
+
+The published site for this repository is **https://davidmcwee.com/Newsletter/**, using the account's existing GitHub Pages custom domain with HTTPS enforced. The existing relative Vite base and hash routes work under the repository path. For another account or domain, use the URL shown in **Settings > Pages** or the deployment environment. Newsletter drafts remain in the visitor's browser, not GitHub; local-file drafts are not automatically copied to the hosted site's separate browser storage.
+
+Open **Actions > Publish Newsletter Studio** to follow a deployment or rerun a previous run. A manual `workflow_dispatch` trigger is also defined, but GitHub exposes it only once the workflow exists on the default branch; until then, push to `newsletter-studio-app` or rerun a previous run. Each successful build also saves a **newsletter-studio-portable** artifact for 14 days: download and unzip it to obtain the offline `index.html`. The Pages artifact has its own short retention; expiration of either artifact does not take down the already-deployed site.
+
 ## Compose
 
 - **Theme & settings:** choose a newsletter preset, optionally adjust palette-constrained color roles, and set the subject and inbox preview text. Applying a preset resets colors but keeps content.
