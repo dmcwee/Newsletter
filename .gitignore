@@ -1,13 +1,26 @@
-*.eml
-TCOE * - Community Newsletter *.eml
-TCOE * - Community Newsletter *.html
-* - Newsletter Content.md
-TCOE * - Quarterly Newsletter *.eml
-TCOE * - Quarterly Newsletter *.html
+# Dependencies, builds, and test output
 node_modules/
 dist/
 coverage/
 playwright-report/
 test-results/
-*.local
+blob-report/
+playwright/.cache/
 *.tsbuildinfo
+
+# Local configuration and logs
+*.local
+.env
+.env.*
+!.env.example
+*.log
+
+# Generated newsletters and working content
+*.eml
+TCOE * - Community Newsletter *.html
+* - Newsletter Content.md
+TCOE * - Quarterly Newsletter *.html
+
+# Operating-system metadata
+.DS_Store
+Thumbs.db
