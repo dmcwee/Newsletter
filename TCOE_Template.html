@@ -7,11 +7,26 @@
             margin-top: 0;
             margin-bottom: 0;
         }
+        @media print {
+            #newsletter-tools {
+                display: none !important;
+            }
+        }
     </style>
 </head>
 
 <body dir="ltr">
-    <table role="presentation" cellspacing="0" cellpadding="0" border="0"
+    <!-- BEGIN BROWSER ONLY: Remove this block from the EML body. -->
+    <div id="newsletter-tools" hidden
+        style="max-width: 1010px; margin-bottom: 16px; font-family: Calibri, Helvetica, sans-serif;">
+        <button id="copy-message" type="button" aria-describedby="copy-status"
+            style="padding: 10px 16px; border: 0; border-radius: 4px; background-color: rgb(0, 120, 212); color: white; font: inherit; cursor: pointer;">Copy message</button>
+        <span id="copy-status" role="status" aria-live="polite">
+            Paste into the Gmail message body with plain text mode turned off. Enter the subject and recipients separately.
+        </span>
+    </div>
+    <!-- END BROWSER ONLY -->
+    <table id="newsletter-content" role="presentation" cellspacing="0" cellpadding="0" border="0"
         style="direction: ltr; border-radius: 8px; box-sizing: border-box; border-collapse: collapse; border-spacing: 0px; width: 100%; max-width: 1010px;">
         <tbody>
 
@@ -1394,6 +1409,90 @@
 
         </tbody>
     </table>
+    <!-- BEGIN BROWSER ONLY: Remove this block from the EML body. -->
+    <script>
+        (() => {
+            const content = document.getElementById("newsletter-content");
+            const button = document.getElementById("copy-message");
+            const status = document.getElementById("copy-status");
+            document.getElementById("newsletter-tools").hidden = false;
+
+            function selectMessage() {
+                const range = document.createRange();
+                range.selectNodeContents(content);
+                const selection = window.getSelection();
+                selection.removeAllRanges();
+                selection.addRange(range);
+            }
+
+            function copyWithEvent(html, text) {
+                const selection = window.getSelection();
+                const ranges = Array.from({ length: selection.rangeCount },
+                    (_, index) => selection.getRangeAt(index).cloneRange());
+                const focused = document.activeElement;
+                let handled = false;
+                const onCopy = (event) => {
+                    if (!event.clipboardData) return;
+                    event.clipboardData.setData("text/html", html);
+                    event.clipboardData.setData("text/plain", text);
+                    event.preventDefault();
+                    handled = true;
+                };
+                document.addEventListener("copy", onCopy);
+                try {
+                    selectMessage();
+                    return document.execCommand("copy") && handled;
+                } finally {
+                    document.removeEventListener("copy", onCopy);
+                    selection.removeAllRanges();
+                    ranges.forEach((range) => selection.addRange(range));
+                    if (focused) focused.focus({ preventScroll: true });
+                }
+            }
+
+            button.addEventListener("click", async () => {
+                button.disabled = true;
+                status.textContent = "Copying message...";
+                try {
+                    const message = content.cloneNode(true);
+                    message.removeAttribute("id");
+                    message.querySelectorAll("script").forEach((script) => script.remove());
+                    const comments = document.createTreeWalker(message, NodeFilter.SHOW_COMMENT);
+                    const toRemove = [];
+                    while (comments.nextNode()) toRemove.push(comments.currentNode);
+                    toRemove.forEach((comment) => comment.remove());
+                    message.querySelectorAll("p").forEach((paragraph) => {
+                        paragraph.style.marginTop = "0";
+                        paragraph.style.marginBottom = "0";
+                    });
+                    const html = message.outerHTML;
+                    const text = content.innerText;
+                    let copied = false;
+                    if (navigator.clipboard && navigator.clipboard.write && window.ClipboardItem) {
+                        try {
+                            await navigator.clipboard.write([new ClipboardItem({
+                                "text/html": new Blob([html], { type: "text/html" }),
+                                "text/plain": new Blob([text], { type: "text/plain" })
+                            })]);
+                            copied = true;
+                        } catch (error) {
+                            console.warn("Rich clipboard write failed; trying browser copy.", error);
+                        }
+                    }
+                    if (!copied) copied = copyWithEvent(html, text);
+                    if (!copied) throw new Error("The browser did not copy the formatted message.");
+                    status.textContent = "Message copied. Paste into Gmail with plain text mode turned off. Enter the subject and recipients separately.";
+                } catch (error) {
+                    console.error("Could not copy the newsletter.", error);
+                    selectMessage();
+                    status.textContent = "Automatic copy failed. The message is selected: press Ctrl+C (Windows) or Command+C (Mac), then paste into Gmail with plain text mode turned off.";
+                } finally {
+                    button.disabled = false;
+                }
+            });
+        })();
+    </script>
+    <!-- END BROWSER ONLY -->
 </body>
 
 </html>

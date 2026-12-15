@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Newsletter copy tests</title>
+</head>
+<body>
+    <h1>Newsletter copy tests</h1>
+    <p>Open in a browser with access to the parent template file.</p>
+    <pre id="results">Running...</pre>
+    <script>
+        (async () => {
+            const results = document.getElementById("results");
+            const output = [];
+            let failures = 0;
+
+            function assert(condition, message) {
+                if (!condition) throw new Error(message);
+            }
+
+            async function test(name, run) {
+                const frame = document.createElement("iframe");
+                try {
+                    await new Promise((resolve, reject) => {
+                        frame.onload = resolve;
+                        frame.onerror = reject;
+                        frame.src = "../TCOE_Template.html";
+                        document.body.append(frame);
+                    });
+                    const win = frame.contentWindow;
+                    const doc = win.document;
+                    const content = doc.getElementById("newsletter-content");
+                    content.insertAdjacentHTML("beforeend",
+                        '<tbody><tr><td><p>Copy fixture <a href="https://example.com/news">News link</a></p></td></tr></tbody>');
+                    await run(win, doc, content);
+                    output.push("PASS " + name);
+                } catch (error) {
+                    failures++;
+                    output.push("FAIL " + name + ": " + error.message);
+                } finally {
+                    frame.remove();
+                    results.textContent = output.join("\n");
+                }
+            }
+
+            function clipboard(win, value) {
+                Object.defineProperty(win.navigator, "clipboard", { configurable: true, value });
+            }
+
+            async function clickAndWait(doc) {
+                doc.getElementById("copy-message").click();
+                for (let attempt = 0; attempt < 100; attempt++) {
+                    await new Promise((resolve) => setTimeout(resolve, 10));
+                    if (!doc.getElementById("copy-message").disabled) return;
+                }
+                throw new Error("Copy did not finish");
+            }
+
+            function fallback(win, doc) {
+                const data = new Map();
+                doc.execCommand = (command) => {
+                    assert(command === "copy", "Wrong command");
+                    const event = new win.Event("copy", { cancelable: true });
+                    Object.defineProperty(event, "clipboardData", {
+                        value: { setData: (type, value) => data.set(type, value) }
+                    });
+                    doc.dispatchEvent(event);
+                    assert(event.defaultPrevented, "Default copy must be prevented");
+                    return true;
+                };
+                return data;
+            }
+
+            await test("Rich copy preserves the body, links and inline styles only", async (win, doc) => {
+                let items;
+                clipboard(win, { write: async (value) => { items = value; } });
+                doc.execCommand = () => { throw new Error("Unexpected fallback"); };
+                assert(!doc.getElementById("newsletter-tools").hidden, "Toolbar hidden");
+                await clickAndWait(doc);
+                assert(items.length === 1, "Expected one clipboard item");
+                const html = await (await items[0].getType("text/html")).text();
+                const text = await (await items[0].getType("text/plain")).text();
+                assert(html.includes('href="https://example.com/news"'), "Link lost");
+                assert(html.includes("background-color: rgb(12, 100, 192)"), "Style lost");
+                assert(html.includes("margin-top: 0px"), "Paragraph reset not inlined");
+                assert(!html.includes("<!--"), "Template comments leaked");
+                assert(!html.includes("<script") && !html.includes("newsletter-tools"), "Browser controls leaked");
+                assert(!html.includes('id="newsletter-content"'), "Preview ID leaked");
+                assert(text.includes("Copy fixture") && text.includes("News link"), "Plain text body lost");
+                assert(!text.includes("Copy message"), "Toolbar in plain text");
+                assert(doc.getElementById("copy-status").textContent.startsWith("Message copied"), "No success status");
+            });
+
+            await test("Missing clipboard API uses rich copy event and restores selection", async (win, doc, content) => {
+                clipboard(win, undefined);
+                const data = fallback(win, doc);
+                const button = doc.getElementById("copy-message");
+                button.focus();
+                const range = doc.createRange();
+                range.selectNodeContents(content.querySelector("b"));
+                win.getSelection().removeAllRanges();
+                win.getSelection().addRange(range);
+                const previous = win.getSelection().toString();
+                await clickAndWait(doc);
+                assert(data.get("text/html").includes("https://example.com/news"), "Fallback lost HTML");
+                assert(data.get("text/plain").includes("Copy fixture"), "Fallback lost text");
+                assert(win.getSelection().toString() === previous, "Selection not restored");
+                assert(doc.activeElement === button, "Focus not restored");
+                const laterCopy = new win.Event("copy", { cancelable: true });
+                doc.dispatchEvent(laterCopy);
+                assert(!laterCopy.defaultPrevented, "Copy handler leaked");
+            });
+
+            await test("Denied clipboard permission falls back to rich copy", async (win, doc) => {
+                clipboard(win, { write: async () => { throw new Error("Permission denied"); } });
+                const data = fallback(win, doc);
+                await clickAndWait(doc);
+                assert(data.has("text/html"), "Fallback not used");
+                assert(doc.getElementById("copy-status").textContent.startsWith("Message copied"), "No fallback success");
+            });
+
+            await test("Missing ClipboardItem uses rich copy event", async (win, doc) => {
+                win.ClipboardItem = undefined;
+                clipboard(win, { write: () => { throw new Error("Unavailable API used"); } });
+                const data = fallback(win, doc);
+                await clickAndWait(doc);
+                assert(data.has("text/html"), "Fallback not used");
+            });
+
+            for (const behavior of ["false", "throw", "no event"]) {
+                await test("Failed browser copy (" + behavior + ") selects body for manual copy", async (win, doc) => {
+                    clipboard(win, undefined);
+                    doc.execCommand = () => {
+                        if (behavior === "throw") throw new Error("Copy blocked");
+                        return behavior === "no event";
+                    };
+                    await clickAndWait(doc);
+                    const status = doc.getElementById("copy-status").textContent;
+                    assert(status.startsWith("Automatic copy failed"), "Failure reported as success");
+                    assert(win.getSelection().toString().includes("Copy fixture"), "Body not selected");
+                    assert(!win.getSelection().toString().includes("Copy message"), "Toolbar selected");
+                });
+            }
+
+            document.body.dataset.testResult = failures ? "failed" : "passed";
+            results.textContent += "\n" + failures + " failures";
+        })();
+    </script>
+</body>
+</html>

@@ -27,6 +27,18 @@ Newsletter section should be determined by the second level headers in the markd
 
 You should provide both an html output file that can be reviewed in the browser and you should also provide a .EML file that can be opened by outlook to be sent to the community. In the EML file properly populate the To, CC, and from values based on the solution area list above. When saving the HTML and EML files use the Email Subject for the file name.
 
+### Gmail delivery
+
+Keep the browser-only toolbar and script in the HTML output and preserve the `newsletter-content` table ID. Open that HTML file in a browser and select **Copy message**, then paste normally into a Gmail compose message with **Plain text mode** turned off. This copies the rendered newsletter body, including inline formatting and links, as both HTML and plain text; it does not copy the toolbar or populate Gmail's subject, To, CC, or From fields. Set those fields separately using the subject and community addressing rules. Review the pasted layout before sending because Gmail can adjust HTML formatting.
+
+If automatic clipboard access is unavailable or denied, the button tries the browser's copy event. If that also fails, it selects the newsletter and displays instructions for copying manually. The button is hidden when printing or when JavaScript is disabled.
+
+When generating the EML, remove both blocks delimited by `<!-- BEGIN BROWSER ONLY: ... -->` and `<!-- END BROWSER ONLY -->`, including their markers. Only the newsletter table belongs in the email body; never include the toolbar or JavaScript in sent email.
+
+Direct Gmail sending would require a separate application with Google OAuth consent, the Gmail API, and the least-privilege `https://www.googleapis.com/auth/gmail.send` scope. Submit a base64url-encoded MIME message (with recipients, subject, and HTML body) to `users.messages.send` after the user reviews and confirms the send. Keep OAuth credentials and refresh tokens in secure server-side or OS credential storage, not in generated HTML or this repository. No Gmail connection or direct sending is implemented by this template. See Google's [sending guide](https://developers.google.com/workspace/gmail/api/guides/sending) and [authorization scopes](https://developers.google.com/workspace/gmail/api/auth/scopes).
+
+Browser regression checks are in `tests/copy-message.html`. Open it in a browser that permits the test page to access the adjacent template through its iframe (or serve the repository on localhost). The checks cover HTML/plain-text payloads, fallback copying, selection restoration, and manual-copy failure instructions.
+
 ### Montly Newsletter Subject
 
 In the EML file create an Email Subject similar to `TCOE [Solution Area] - Community Newsletter [Month] [Year]`.
