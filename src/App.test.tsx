@@ -121,26 +121,29 @@ describe('editing a newsletter', () => {
   it('edits video layout and formatted text, validates video URLs, and restores autosaved videos', async () => {
     const user = userEvent.setup();
     const view = render(<App />);
-    await user.click(screen.getByRole('button', { name: '+ Video' }));
+    await user.click(screen.getByRole('button', { name: '+ Video/Image' }));
     expect(screen.queryByLabelText('Rows')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Columns')).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Section title'), { target: { value: 'Our video' } });
-    fireEvent.change(screen.getByLabelText('Video paragraph'), { target: { value: '**Highlights** worth sharing.' } });
-    fireEvent.change(screen.getByLabelText('Video URL'), { target: { value: 'mailto:team@example.com' } });
-    expect(screen.getByLabelText('Video URL')).toHaveAttribute('aria-invalid', 'true');
+    fireEvent.change(screen.getByLabelText('Description'), { target: { value: '**Highlights** worth sharing.' } });
+    fireEvent.change(screen.getByLabelText('Redirection URL'), { target: { value: 'mailto:team@example.com' } });
+    expect(screen.getByLabelText('Redirection URL')).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByRole('button', { name: /Export to Outlook/ })).toBeDisabled();
-    fireEvent.change(screen.getByLabelText('Video URL'), { target: { value: 'https://example.com/watch' } });
-    await user.selectOptions(screen.getByLabelText('Video position'), 'right');
+    fireEvent.change(screen.getByLabelText('Redirection URL'), { target: { value: 'https://example.com/watch' } });
+    fireEvent.change(screen.getByLabelText('Link text'), { target: { value: '' } });
+    await user.selectOptions(screen.getByLabelText('Video/Image position'), 'right');
     expect(screen.getByTitle('Newsletter email preview').getAttribute('srcdoc')).toContain('class="video-layout video-right"');
     expect(screen.getByTitle('Newsletter email preview').getAttribute('srcdoc')).toContain('<strong>Highlights</strong>');
+    expect(screen.getByTitle('Newsletter email preview').getAttribute('srcdoc')).not.toContain('Watch video');
     expect(screen.getByRole('button', { name: /Export to Outlook/ })).toBeEnabled();
     await waitFor(() => expect(screen.getByText('Saved in this browser')).toBeInTheDocument(), { timeout: 2000 });
     view.unmount();
     render(<App />);
     await user.click(screen.getByRole('button', { name: /Our video.*Video/ }));
-    expect(screen.getByLabelText('Video URL')).toHaveValue('https://example.com/watch');
-    expect(screen.getByLabelText('Video position')).toHaveValue('right');
-    expect(screen.getByLabelText('Video paragraph')).toHaveValue('**Highlights** worth sharing.');
+    expect(screen.getByLabelText('Redirection URL')).toHaveValue('https://example.com/watch');
+    expect(screen.getByLabelText('Video/Image position')).toHaveValue('right');
+    expect(screen.getByLabelText('Description')).toHaveValue('**Highlights** worth sharing.');
+    expect(screen.getByLabelText('Link text')).toHaveValue('');
   });
 
   it('keeps paragraph and layout edits made while a video thumbnail is being prepared', async () => {
@@ -148,15 +151,15 @@ describe('editing a newsletter', () => {
     vi.spyOn(images, 'loadLocalImage').mockReturnValue(new Promise(resolve => { finish = resolve; }));
     const user = userEvent.setup();
     render(<App />);
-    await user.click(screen.getByRole('button', { name: '+ Video' }));
-    await user.upload(screen.getByLabelText('Video thumbnail file'), new File(['image'], 'thumbnail.png', { type: 'image/png' }));
-    fireEvent.change(screen.getByLabelText('Video paragraph'), { target: { value: 'Edits during upload' } });
-    await user.selectOptions(screen.getByLabelText('Video position'), 'above');
+    await user.click(screen.getByRole('button', { name: '+ Video/Image' }));
+    await user.upload(screen.getByLabelText('Video thumbnail/Image file'), new File(['image'], 'thumbnail.png', { type: 'image/png' }));
+    fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Edits during upload' } });
+    await user.selectOptions(screen.getByLabelText('Video/Image position'), 'above');
     if (!finish) throw new Error('Image preparation did not start');
     finish({ dataUrl: 'data:image/jpeg;base64,/9j/2Q==', alt: '', width: 1600, height: 900 });
-    await screen.findByLabelText('Video thumbnail alt text');
-    expect(screen.getByLabelText('Video paragraph')).toHaveValue('Edits during upload');
-    expect(screen.getByLabelText('Video position')).toHaveValue('above');
+    await screen.findByLabelText('Video thumbnail/Image alt text');
+    expect(screen.getByLabelText('Description')).toHaveValue('Edits during upload');
+    expect(screen.getByLabelText('Video/Image position')).toHaveValue('above');
   });
 
   it('explains every color role using the active theme and opens the matching color control without losing edits', async () => {

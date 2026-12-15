@@ -119,6 +119,13 @@ describe('generator-facing JSON Schema', () => {
     expect(newsletterSchema.safeParse(lowContrast).success).toBe(false);
   });
 
+  it.each(['', '   '])('allows a video/image without visible link text (%j)', linkLabel => {
+    const section = createSection('video');
+    const doc = { ...fixture(), sections: [{ ...section, url: 'https://example.com/watch', linkLabel }] };
+    expect(validate(doc), JSON.stringify(validate.errors)).toBe(true);
+    expect(parseNewsletter(JSON.stringify(doc))).toEqual(doc);
+  });
+
   it('continues to accept the editor sample with all supported family presets', () => {
     for (const family of families) {
       const doc = { ...createSample(), theme: structuredClone(presets[family]) };

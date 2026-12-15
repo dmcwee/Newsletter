@@ -11,7 +11,7 @@ export function ImageField({ slot, image, onChange }: {
   const active = useRef(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const noun = slot === 'thumbnail' ? 'video thumbnail' : `${slot} image`;
+  const noun = slot === 'thumbnail' ? 'video thumbnail/Image' : `${slot} image`;
   const label = noun[0].toUpperCase() + noun.slice(1);
   const latest = useRef({ image, onChange });
   latest.current = { image, onChange };
@@ -36,7 +36,7 @@ export function ImageField({ slot, image, onChange }: {
       ? 'One image, cropped to fill the full-height left panel. Use a portrait image and keep important details near its center.'
       : slot === 'footer'
         ? 'One image, to the right of your text and flush with the newsletter edge. The whole image is shown without cropping.'
-        : 'Choose a video thumbnail from your computer. A wide image (16:9) works well. Readers click it to open the video URL.'}</p>
+        : 'Choose a video thumbnail or image from your computer. A wide image (16:9) works well. If a redirection URL is provided, readers click the image to open it.'}</p>
     {image && <img className="image-thumbnail" src={image.dataUrl} alt={image.alt || `${label} preview`} />}
     <div className="image-actions">
       <button type="button" disabled={busy} onClick={() => ref.current?.click()}>{busy ? 'Preparing image...' : image ? `Replace ${noun}` : `Choose ${noun}`}</button>

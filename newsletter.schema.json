@@ -101,7 +101,7 @@
     "videoUrl": {
       "type": "string",
       "maxLength": 2048,
-      "description": "Hosted video page URL. Empty is allowed while drafting; otherwise use a full http:// or https:// URI. mailto:, local file paths, video blobs, data URLs, credentials, spaces, and encoded CR/LF are forbidden.",
+      "description": "Redirection URL for a website, video, or other content. Empty is allowed for an image without a link; otherwise use a full http:// or https:// URI. mailto:, local file paths, video blobs, data URLs, credentials, spaces, and encoded CR/LF are forbidden.",
       "anyOf": [
         { "const": "" },
         { "format": "uri", "pattern": "^[hH][tT][tT][pP][sS]?://" }
@@ -126,7 +126,7 @@
           "pattern": "^data:image/(?:png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$",
           "description": "Canonical base64 encoding of a genuine PNG/JPEG file, prefixed with its matching MIME type. The app verifies bytes/signature and enforces a 512 KiB decoded limit."
         },
-        "alt": { "$ref": "#/$defs/shortText", "description": "Describe a meaningful image. Empty is allowed for decoration. Video thumbnails fall back to their video link label." },
+        "alt": { "$ref": "#/$defs/shortText", "description": "Describe a meaningful image. Empty is allowed for decoration. Video thumbnails/images fall back to their link text." },
         "width": { "type": "integer", "minimum": 1, "maximum": 1600, "description": "Actual encoded image width in pixels, not its desired display width." },
         "height": { "type": "integer", "minimum": 1, "maximum": 1600, "description": "Actual encoded image height in pixels, not its desired display height." }
       }
@@ -316,18 +316,17 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "title", "type", "content", "position", "url", "linkLabel"],
-      "description": "Outlook-friendly video section: a linked thumbnail and paragraph, not an inline player. Do not add video files, embed code, iframe HTML, or grid dimensions. Thumbnail may be omitted.",
+      "description": "Outlook-friendly video/image section: a thumbnail and paragraph, optionally linked, not an inline player. Do not add video files, embed code, iframe HTML, or grid dimensions. Thumbnail may be omitted.",
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "title": { "$ref": "#/$defs/shortText" },
         "type": { "const": "video" },
-        "content": { "$ref": "#/$defs/formattedBody", "description": "Formatted paragraph accompanying the video." },
+        "content": { "$ref": "#/$defs/formattedBody", "description": "Formatted paragraph accompanying the video or image." },
         "position": { "type": "string", "enum": ["left", "right", "above"], "description": "Thumbnail/link position relative to the paragraph. On narrow screens left/right layouts stack in reading order." },
         "url": { "$ref": "#/$defs/videoUrl" },
-        "linkLabel": { "$ref": "#/$defs/shortText", "description": "Visible text link, for example 'Watch video'. Must be nonblank if url is nonempty." },
+        "linkLabel": { "$ref": "#/$defs/shortText", "description": "Visible text link, for example 'Watch video'. Empty or whitespace-only omits the text link, even when url is nonempty." },
         "thumbnail": { "$ref": "#/$defs/image" }
-      },
-      "allOf": [{ "$ref": "#/$defs/labeledLink" }]
+      }
     },
     "gridCounts": {
       "type": "object",

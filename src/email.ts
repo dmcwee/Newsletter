@@ -85,13 +85,13 @@ ${doc.footer.url ? `<p style="margin:8px 0 0;">${link(doc.footer.linkLabel, doc.
     if (section.type === 'video') {
       const source = imageSource(`video-${doc.sections.indexOf(section)}`);
       const url = safeVideoUrl(section.url) ? section.url : '';
-      const label = section.linkLabel || 'Watch video';
+      const label = section.linkLabel.trim();
       const width = section.position === 'above' ? 584 : 280;
       const thumbnail = source && section.thumbnail
         ? `<img src="${esc(source)}" alt="${esc(section.thumbnail.alt || label)}" width="${width}" height="${Math.max(1, Math.round(width * section.thumbnail.height / section.thumbnail.width))}" border="0" style="display:block;width:100%;height:auto;border:0;">`
         : '';
       const media = `${thumbnail && url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" style="color:${c('link')};text-decoration:underline;">${thumbnail}</a>` : thumbnail}
-<p style="margin:${thumbnail ? '12px' : '0'} 0 0;line-height:1.55;font-weight:600;${wrap}">${link(label, url, c('link'), true)}</p>`;
+${label ? `<p style="margin:${thumbnail ? '12px' : '0'} 0 0;line-height:1.55;font-weight:600;${wrap}">${link(label, url, c('link'), true)}</p>` : ''}`;
       const copy = cellText(section.content, c('link'));
       if (section.position === 'above') {
         body = layout(`<tr><td class="video-media" style="padding:0;${wrap}">${media}</td></tr><tr><td class="video-copy" style="padding:16px 0 0;${wrap}">${copy}</td></tr>`,
@@ -174,7 +174,7 @@ ${sections}
     if (section.type === 'video') return heading + [
       section.thumbnail?.alt ? `[Image: ${section.thumbnail.alt}]` : '',
       formattedText(section.content),
-      safeVideoUrl(section.url) ? `${section.linkLabel || 'Watch video'}: ${section.url}` : '',
+      safeVideoUrl(section.url) && section.linkLabel.trim() ? `${section.linkLabel.trim()}: ${section.url}` : '',
     ].filter(Boolean).join('\n\n');
     if (section.type === 'metrics') return heading + section.items.map(item => `${item.value} - ${item.label}\n${formattedText(item.detail)}`).join('\n\n');
     if (section.type === 'events') return heading + section.items.map(item => [

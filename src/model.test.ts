@@ -58,14 +58,13 @@ describe('portable newsletter documents', () => {
     expect(section.thumbnail.alt).toBe('Team highlights');
   });
 
-  it('allows incomplete video drafts but rejects invalid layouts, URLs, labels, and thumbnails', () => {
+  it('allows incomplete video drafts but rejects invalid layouts, URLs, and thumbnails', () => {
     const section = createSection('video');
     const valid = { ...createSample(), sections: [section] };
     expect(newsletterSchema.safeParse(valid).success).toBe(true);
     for (const change of [
       { position: 'below' }, { url: 'javascript:alert(1)' }, { url: 'mailto:team@example.com' },
       { url: 'data:video/mp4,abc' }, { url: '//example.com/watch' },
-      { url: 'https://example.com/watch', linkLabel: ' ' },
       { thumbnail: { dataUrl: 'data:image/svg+xml;base64,abc', alt: '', width: 10, height: 10 } },
     ]) {
       expect(newsletterSchema.safeParse({ ...valid, sections: [{ ...section, ...change }] }).success).toBe(false);

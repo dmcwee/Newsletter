@@ -126,6 +126,36 @@ describe('email rendering', () => {
     expect(renderNewsletter(doc).text).not.toContain('javascript:');
   });
 
+  it.each([
+    ['', ''],
+    ['   ', ''],
+    ['', 'https://example.com/watch'],
+    ['   ', 'https://example.com/watch'],
+  ])('omits blank video/image link labels (%j, %j) from HTML and EML', (linkLabel, url) => {
+    const section = createSection('video');
+    if (section.type !== 'video') throw new Error('Expected video');
+    section.linkLabel = linkLabel;
+    section.url = url;
+    section.content = 'Our team highlights.';
+    section.thumbnail = { dataUrl: 'data:image/jpeg;base64,/9j/2Q==', alt: 'Our team', width: 1600, height: 900 };
+    const doc = { ...createSample(), sections: [section] };
+    const result = renderNewsletter(doc);
+    const eml = createEml(doc);
+    for (const html of [result.html, decodeMimePart(eml, 'text/html')]) {
+      const table = dom(html).querySelector('.video-layout');
+      expect(table?.querySelector('img')?.getAttribute('alt')).toBe('Our team');
+      expect(table?.querySelector('.video-media p')).toBeNull();
+      expect(table?.querySelectorAll('a')).toHaveLength(url ? 1 : 0);
+      if (url) expect(table?.querySelector('a')?.getAttribute('href')).toBe(url);
+      expect(table?.textContent?.trim()).toBe('Our team highlights.');
+    }
+    for (const text of [result.text, decodeMimePart(eml, 'text/plain')]) {
+      expect(text).toContain('Our team highlights.');
+      expect(text).not.toContain('Watch video');
+      expect(text).not.toContain('https://example.com/watch');
+    }
+  });
+
   it('renders limited formatting, bullets and line breaks while treating HTML as text', () => {
     const html = formattedHtml('**Bold** and *italic*\nNext line\n\n- One\n- [Two](https://example.com/?a=1&b=2)\n\n<script>x</script>', '#454142');
     const document = dom(html);

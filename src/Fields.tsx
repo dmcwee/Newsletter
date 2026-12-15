@@ -14,7 +14,7 @@ type Props = {
 export function Field({ label, value, onChange, hint, multiline, maxLength = 500, url }: Props) {
   const id = useId();
   const error = url === 'video' && value && !safeVideoUrl(value)
-    ? 'Use a full http:// or https:// video URL with no spaces.'
+    ? 'Use a full http:// or https:// redirection URL with no spaces.'
     : url && !safeUrl(value) ? 'Use a full http://, https://, or mailto: URL with no spaces.' : undefined;
   const props = {
     id, value, maxLength, onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => onChange(event.target.value),
