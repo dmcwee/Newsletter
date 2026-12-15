@@ -147,6 +147,18 @@ The app remains the final validator. Standard schema validation cannot check uni
 
 The development-only Ajv tests validate the published schema, examples, palettes, and every supported grid size against the current app model. Ajv is not bundled into the offline editor.
 
+## Copy to Gmail
+
+Choose **Copy message** to place the rendered newsletter body on your clipboard as **HTML and plain text**. Only the email content is copied, not editor controls. In a Gmail compose window, turn off **More options > Plain text mode** and paste normally with **Ctrl+V / Command+V**. Enter the subject and recipients separately; copying does not populate them or send anything.
+
+Automatic copying requires a browser with rich clipboard support, a secure context (usually HTTPS or localhost), and clipboard permission. Success is reported only after the browser confirms the write. If support is missing or permission is denied, the app reports the failure and opens **Copy message manually**. Choose **Select message**, press **Ctrl+C / Command+C**, then paste in Gmail. A selectable **Plain-text alternative** is available if formatted selection is unsupported. You can also open this dialog from **Theme & settings > Copy to Gmail > Copy manually**. The manual path does not require programmatic clipboard access and is available in the portable app.
+
+Gmail can change styles, table layouts, spacing, and responsive behavior when pasting or sending. Header/footer images and video thumbnails are embedded data URLs; Gmail may strip them. Clipboard copying does **not** upload images or package MIME/CID attachments. Insert missing images using Gmail's own image controls. Video sections remain linked thumbnails/text, not embedded players. Always inspect the compose result and send yourself a test message before distribution; browser tests do not establish Gmail fidelity.
+
+No Gmail account, OAuth, or direct sending is implemented. A future direct-send integration would require separately authorized Gmail access and a reviewed authentication/token-storage design.
+
+Creating a feature-branch PR does not deploy this change. Merging it into **newsletter-studio-app** triggers the existing build/test/Pages publish workflow; pushing or merging template-only **master** does not.
+
 ## Export to Outlook
 
 **Export to Outlook** downloads an **EML** file with a UTF-8 encoded subject, HTML body, and plain-text alternative. It does **not** send email, select a sender/recipients, or insert anything into an Outlook Drafts folder. MSG is not generated.

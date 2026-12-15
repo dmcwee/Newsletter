@@ -9,6 +9,62 @@ test.beforeEach(async ({ page }) => {
   await page.goto(appUrl);
 });
 
+test('writes both rich HTML and readable text to the browser clipboard', async ({ page, context }) => {
+  const origin = 'https://newsletter.test';
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
+  await page.route(`${origin}/`, route => route.fulfill({ path: resolve('dist', 'index.html'), contentType: 'text/html' }));
+  await page.goto(origin);
+  await page.getByLabel('Email subject').fill('Enter this separately');
+  await page.getByRole('button', { name: /A note to our community/ }).click();
+  await page.getByLabel('Story text', { exact: true }).fill('**Real clipboard** and [read more](https://example.com/news)');
+  await page.getByRole('button', { name: 'Copy message', exact: true }).click();
+  await expect(page.getByText(/Message copied/)).toBeVisible();
+  const clipboard = await page.evaluate(async () => {
+    const [item] = await navigator.clipboard.read();
+    return {
+      types: item.types,
+      html: await (await item.getType('text/html')).text(),
+      text: await (await item.getType('text/plain')).text(),
+    };
+  });
+  expect(clipboard.types).toEqual(expect.arrayContaining(['text/html', 'text/plain']));
+  expect(clipboard.html).toContain('<strong>Real clipboard</strong>');
+  expect(clipboard.html).toContain('href="https://example.com/news"');
+  expect(clipboard.html).not.toContain('Content editor');
+  expect(clipboard.text).toContain('Real clipboard and read more (https://example.com/news)');
+  expect(clipboard.text).not.toContain('Enter this separately');
+});
+
+test('selects only the rendered message for manual Gmail copying when clipboard access fails', async ({ page }) => {
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined });
+  });
+  await page.getByRole('button', { name: /A note to our community/ }).click();
+  await page.getByLabel('Story text', { exact: true }).fill('**Gmail copy check** and [our link](https://example.com/news)');
+  await page.getByRole('button', { name: 'Copy message', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Copy message manually' });
+  await expect(dialog).toBeVisible();
+  await expect(page.getByRole('alert')).toContainText('Copy failed.');
+  const frame = page.frameLocator('iframe[title="Message for manual copying"]');
+  await expect(frame.getByText('Gmail copy check', { exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Select message', exact: true }).click();
+  const selected = await frame.locator('body').evaluate(body => ({
+    text: body.ownerDocument.getSelection()?.toString(),
+    focused: body.ownerDocument.hasFocus(),
+  }));
+  expect(selected.text).toContain('Gmail copy check');
+  expect(selected.text).toContain('Your team at Microsoft');
+  expect(selected.text).not.toMatch(/Copy message|Newsletter Studio|Content editor/);
+  expect(selected.focused).toBe(true);
+  await dialog.getByText('Plain-text alternative', { exact: true }).click();
+  const text = dialog.getByLabel('Plain-text message');
+  await text.focus();
+  expect(await text.evaluate(el => el instanceof HTMLTextAreaElement && el.selectionEnd === el.value.length && el.selectionStart === 0)).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(dialog).not.toBeVisible();
+  await expect(page.getByLabel('Story text', { exact: true })).toHaveValue('**Gmail copy check** and [our link](https://example.com/news)');
+});
+
 test('runs offline from one file, previews edits, and persists the current draft', async ({ page, context }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));

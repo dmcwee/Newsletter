@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from './App';
@@ -110,8 +110,12 @@ describe('editing a newsletter', () => {
     await user.click(screen.getByRole('button', { name: /Footer.*A thoughtful/ }));
     fireEvent.change(screen.getByLabelText('Footer URL'), { target: { value: 'javascript:alert(1)' } });
     expect(screen.getByRole('button', { name: /Export to Outlook/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Copy message' })).toBeDisabled();
     expect(screen.getByTitle('Newsletter email preview').getAttribute('srcdoc')).not.toContain('href="javascript:');
     expect(screen.getByText('Not saved: fix the highlighted fields')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Theme & settings/ }));
+    await user.click(screen.getByText('Copy to Gmail', { exact: true }));
+    expect(screen.getByRole('button', { name: 'Copy manually' })).toBeDisabled();
   });
 
   it('edits video layout and formatted text, validates video URLs, and restores autosaved videos', async () => {
@@ -215,6 +219,96 @@ describe('editing a newsletter', () => {
     await user.click(screen.getByRole('button', { name: 'JSON Schema' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Reference download failed. Downloads blocked');
     expect(screen.getByLabelText('Email subject')).toHaveValue(subject);
+  });
+});
+
+describe('copying a message for Gmail', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function readBlob(blob: Blob): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsText(blob);
+    });
+  }
+
+  it('copies current rendered HTML and readable text, with success only after the clipboard write', async () => {
+    const user = userEvent.setup();
+    const payloads: Record<string, Blob>[] = [];
+    vi.stubGlobal('isSecureContext', true);
+    vi.stubGlobal('ClipboardItem', class {
+      constructor(data: Record<string, Blob>) { payloads.push(data); }
+    });
+    let finish: (() => void) | undefined;
+    const write = vi.spyOn(navigator.clipboard, 'write').mockImplementation(() => new Promise<void>(resolve => { finish = resolve; }));
+    render(<App />);
+    fireEvent.change(screen.getByLabelText('Email subject'), { target: { value: 'Separate subject only' } });
+    await user.click(screen.getByRole('button', { name: /A note to our community/ }));
+    fireEvent.change(screen.getByLabelText('Story text'), {
+      target: { value: '**Latest news** and [read more](https://example.com/news).\n\n- First update\n- Second update' },
+    });
+    const expectedHtml = screen.getByTitle('Newsletter email preview').getAttribute('srcdoc');
+    await user.click(screen.getByRole('button', { name: 'Copy message' }));
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(write).toHaveBeenCalledWith([expect.anything()]);
+    expect(screen.getByRole('button', { name: 'Copying...' })).toBeDisabled();
+    expect(screen.queryByText(/Message copied/)).not.toBeInTheDocument();
+    expect(payloads).toHaveLength(1);
+    const html = await readBlob(payloads[0]['text/html']);
+    const text = await readBlob(payloads[0]['text/plain']);
+    expect(html).toBe(expectedHtml);
+    expect(html).toContain('<strong>Latest news</strong>');
+    expect(html).toContain('href="https://example.com/news"');
+    expect(new DOMParser().parseFromString(html, 'text/html').querySelector('li')?.textContent).toBe('First update');
+    expect(html).toContain('<th');
+    expect(html).not.toContain('Content editor');
+    expect(text).toContain('Latest news');
+    expect(text).toContain('https://example.com/news');
+    expect(text).not.toMatch(/<strong>|\*\*|Separate subject only|Copy message/);
+    if (!finish) throw new Error('Clipboard write did not start');
+    finish();
+    expect(await screen.findByText(/Message copied/)).toHaveTextContent('enter the subject and recipients separately');
+    expect(screen.getByText(/Message copied/)).toHaveTextContent('omit embedded images');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it.each(['denied', 'unsupported', 'insecure'])('reports %s clipboard access and opens a manual fallback without losing edits', async mode => {
+    const user = userEvent.setup();
+    vi.stubGlobal('isSecureContext', mode !== 'insecure');
+    vi.stubGlobal('ClipboardItem', mode === 'unsupported' ? undefined : class {});
+    const write = vi.spyOn(navigator.clipboard, 'write').mockRejectedValue(new DOMException('Clipboard permission denied', 'NotAllowedError'));
+    render(<App />);
+    fireEvent.change(screen.getByLabelText('Email subject'), { target: { value: 'Keep my draft' } });
+    const html = screen.getByTitle('Newsletter email preview').getAttribute('srcdoc');
+    await user.click(screen.getByRole('button', { name: 'Copy message' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Copy message manually' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Copy failed.');
+    expect(screen.queryByText(/Message copied/)).not.toBeInTheDocument();
+    expect(write).toHaveBeenCalledTimes(mode === 'denied' ? 1 : 0);
+    expect(dialog.getByTitle('Message for manual copying')).toHaveAttribute('srcdoc', html);
+    fireEvent.click(dialog.getByText('Plain-text alternative'));
+    const text = dialog.getByLabelText<HTMLTextAreaElement>('Plain-text message');
+    expect(text).toHaveAttribute('readonly');
+    expect(text.value).toContain(createSample().header.title);
+    fireEvent.focus(text);
+    expect(text.selectionStart).toBe(0);
+    expect(text.selectionEnd).toBe(text.value.length);
+    await user.click(dialog.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Email subject')).toHaveValue('Keep my draft');
+    expect(screen.getByRole('button', { name: 'Copy message' })).toBeEnabled();
+  });
+
+  it('opens manual copying explicitly without attempting clipboard access', async () => {
+    const user = userEvent.setup();
+    const write = vi.spyOn(navigator.clipboard, 'write');
+    render(<App />);
+    await user.click(screen.getByText('Copy to Gmail', { exact: true }));
+    await user.click(screen.getByRole('button', { name: 'Copy manually' }));
+    expect(screen.getByRole('dialog')).toHaveAccessibleName('Copy message manually');
+    expect(write).not.toHaveBeenCalled();
   });
 });
 
