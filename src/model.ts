@@ -60,10 +60,10 @@ const tableSchema = z.strictObject({
 const videoSchema = z.strictObject({
   ...base, type: z.literal('video'), content,
   position: z.enum(['left', 'right', 'above']),
-  url: z.string().max(2048).refine(value => !value || safeVideoUrl(value), 'Use a full http:// or https:// video URL.'),
+  url: z.string().max(2048).refine(value => !value || safeVideoUrl(value), 'Use a full http:// or https:// redirection URL.'),
   linkLabel: short,
   thumbnail: newsletterImageSchema.optional(),
-}).refine(section => !section.url || !!section.linkLabel.trim(), { message: 'Give the video link a label.', path: ['linkLabel'] });
+});
 const sectionSchema = z.discriminatedUnion('type', [paragraphSchema, metricsSchema, eventsSchema, tableSchema, videoSchema]);
 export const newsletterSchema = z.strictObject({
   version: z.literal(1),

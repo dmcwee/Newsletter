@@ -3,7 +3,7 @@ import { resizeSection, type Section } from './model';
 import { ImageField } from './ImageField';
 
 export const sectionNames = {
-  paragraph: 'Story', metrics: 'Metrics', events: 'Events', table: 'Data table', video: 'Video',
+  paragraph: 'Story', metrics: 'Metrics', events: 'Events', table: 'Data table', video: 'Video/Image',
 } as const;
 export type Confirm = (title: string, message: string, action: () => void, label?: string) => void;
 
@@ -32,12 +32,13 @@ export function SectionEditor({ section, onChange, confirm }: {
     </div>}
     {section.type === 'paragraph' && <RichField label="Story text" value={section.content} onChange={content => onChange({ ...section, content })} />}
     {section.type === 'video' && <>
-      <p className="help-note">Outlook-friendly video: a clickable thumbnail and link open the video in your browser. Video playback and video-file uploads are not embedded in the email.</p>
-      <Field label="Video URL" value={section.url} maxLength={2048} url="video"
-        hint="Paste the video page URL. Viewers may need permission to access it. Leave blank while drafting."
+      <p className="help-note">Use a thumbnail for a video or a standalone image. A redirection URL makes the image clickable. Video playback and video-file uploads are not embedded in the email.</p>
+      <Field label="Redirection URL" value={section.url} maxLength={2048} url="video"
+        hint="Paste a website, video, or other content URL. Viewers may need permission to access it. Leave blank for an image without a link."
         onChange={url => onChange({ ...section, url })} />
-      <Field label="Video link label" value={section.linkLabel} onChange={linkLabel => onChange({ ...section, linkLabel })} />
-      <div className="field"><label htmlFor={`video-position-${section.id}`}>Video position</label>
+      <Field label="Link text" value={section.linkLabel} hint="Leave blank to omit the text link."
+        onChange={linkLabel => onChange({ ...section, linkLabel })} />
+      <div className="field"><label htmlFor={`video-position-${section.id}`}>Video/Image position</label>
         <select id={`video-position-${section.id}`} value={section.position} onChange={event => {
           const position = event.target.value;
           if (position === 'left' || position === 'right' || position === 'above') onChange({ ...section, position });
@@ -48,7 +49,7 @@ export function SectionEditor({ section, onChange, confirm }: {
         </select>
       </div>
       <ImageField slot="thumbnail" image={section.thumbnail} onChange={thumbnail => onChange({ ...section, thumbnail })} />
-      <RichField label="Video paragraph" value={section.content} onChange={content => onChange({ ...section, content })} />
+      <RichField label="Description" value={section.content} onChange={content => onChange({ ...section, content })} />
     </>}
     {section.type === 'metrics' && section.items.map((item, index) => <fieldset className="item-editor" key={item.id}>
       <legend>Metric {index + 1}</legend>

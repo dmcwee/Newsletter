@@ -481,11 +481,11 @@ test('resizes WebP locally, replaces it with JPEG, and preserves alt text', asyn
 
 test('edits video thumbnails in all positions and preserves linked assets through JSON, autosave, and EML', async ({ page, context }) => {
   await context.setOffline(true);
-  await page.getByRole('button', { name: '+ Video', exact: true }).click();
+  await page.getByRole('button', { name: '+ Video/Image', exact: true }).click();
   await page.getByLabel('Section title').fill('Our team on video');
-  await page.getByLabel('Video URL', { exact: true }).fill('https://example.com/watch?v=team&edition=1');
-  await page.getByLabel('Video link label').fill('Watch the highlights');
-  await page.getByLabel('Video paragraph', { exact: true }).fill('**People making a difference.**\n\nWatch a few highlights from our team and hear what comes next.');
+  await page.getByLabel('Redirection URL', { exact: true }).fill('https://example.com/watch?v=team&edition=1');
+  await page.getByLabel('Link text', { exact: true }).fill('Watch the highlights');
+  await page.getByLabel('Description', { exact: true }).fill('**People making a difference.**\n\nWatch a few highlights from our team and hear what comes next.');
   await expect(page.getByLabel('Rows', { exact: true })).toHaveCount(0);
   const image = await page.evaluate(() => {
     const canvas = document.createElement('canvas');
@@ -496,10 +496,10 @@ test('edits video thumbnails in all positions and preserves linked assets throug
     ctx.beginPath(); ctx.moveTo(720, 300); ctx.lineTo(720, 600); ctx.lineTo(1000, 450); ctx.fill();
     return canvas.toDataURL('image/png').split(',')[1];
   });
-  await page.getByLabel('Video thumbnail file', { exact: true }).setInputFiles({
+  await page.getByLabel('Video thumbnail/Image file', { exact: true }).setInputFiles({
     name: 'video-thumbnail.png', mimeType: 'image/png', buffer: Buffer.from(image, 'base64'),
   });
-  await page.getByLabel('Video thumbnail alt text').fill('Play our team highlights');
+  await page.getByLabel('Video thumbnail/Image alt text').fill('Play our team highlights');
   const preview = page.frameLocator('iframe');
   const video = preview.locator('.video-layout');
   await expect(video.getByRole('img', { name: 'Play our team highlights' })).toBeVisible();
@@ -519,11 +519,11 @@ test('edits video thumbnails in all positions and preserves linked assets throug
     expect(await popup.evaluate(() => window.opener === null)).toBe(true);
     await popup.close();
     await expect(page).toHaveURL(appUrl);
-    await expect(page.getByLabel('Video URL', { exact: true })).toHaveValue('https://example.com/watch?v=team&edition=1');
+    await expect(page.getByLabel('Redirection URL', { exact: true })).toHaveValue('https://example.com/watch?v=team&edition=1');
   }
 
   for (const position of ['left', 'right', 'above']) {
-    await page.getByLabel('Video position').selectOption(position);
+    await page.getByLabel('Video/Image position').selectOption(position);
     await expect(video).toHaveClass(`video-layout video-${position}`);
     const thumbnail = await video.locator('img').boundingBox();
     const copy = await video.locator('.video-copy').boundingBox();
@@ -578,11 +578,11 @@ test('edits video thumbnails in all positions and preserves linked assets throug
   await expect(page.getByText('Saved in this browser', { exact: true })).toBeVisible();
   await page.reload();
   await page.getByRole('button', { name: /Our team on video.*Video/ }).click();
-  await expect(page.getByLabel('Video position')).toHaveValue('above');
-  await expect(page.getByLabel('Video thumbnail alt text')).toHaveValue('Play our team highlights');
+  await expect(page.getByLabel('Video/Image position')).toHaveValue('above');
+  await expect(page.getByLabel('Video thumbnail/Image alt text')).toHaveValue('Play our team highlights');
   await page.getByRole('button', { name: 'Mobile', exact: true }).click();
   for (const position of ['left', 'right', 'above']) {
-    await page.getByLabel('Video position').selectOption(position);
+    await page.getByLabel('Video/Image position').selectOption(position);
     await expect(video).toHaveClass(`video-layout video-${position}`);
     const thumbnail = await video.locator('img').boundingBox();
     const copy = await video.locator('.video-copy').boundingBox();
@@ -593,7 +593,7 @@ test('edits video thumbnails in all positions and preserves linked assets throug
     expect(await preview.locator('body').evaluate(el => el.scrollWidth <= window.innerWidth)).toBe(true);
   }
   await video.screenshot({ path: 'test-results\\newsletter-video-mobile.png' });
-  await page.getByRole('button', { name: 'Remove video thumbnail', exact: true }).click();
+  await page.getByRole('button', { name: 'Remove video thumbnail/Image', exact: true }).click();
   await expect(video.locator('img')).toHaveCount(0);
   await expect(video.getByRole('link', { name: 'Watch the highlights', exact: true })).toBeVisible();
   await page.getByLabel('Import newsletter JSON').setInputFiles(jsonPath);
