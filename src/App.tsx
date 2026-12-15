@@ -34,6 +34,45 @@ function ConfirmDialog({ confirmation, close }: { confirmation: Confirmation; cl
   </dialog>;
 }
 
+function ManualCopyDialog({ message, close }: { message: ReturnType<typeof renderNewsletter>; close: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const frame = useRef<HTMLIFrameElement>(null);
+  const id = useId();
+  const [ready, setReady] = useState(false);
+  const [selectionError, setSelectionError] = useState('');
+  useEffect(() => { ref.current?.showModal(); }, []);
+  function selectMessage() {
+    try {
+      const target = frame.current;
+      const body = target?.contentDocument?.body;
+      const selection = target?.contentWindow?.getSelection();
+      if (!body || !selection) throw new Error('Select the rendered message directly, or use the plain-text version below.');
+      target.contentWindow?.focus();
+      const range = body.ownerDocument.createRange();
+      range.selectNodeContents(body);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      setSelectionError('');
+    } catch (cause) {
+      setSelectionError(`Selection failed. ${cause instanceof Error ? cause.message : String(cause)}`);
+    }
+  }
+  return <dialog ref={ref} className="manual-copy-dialog" aria-labelledby={`${id}-title`} aria-describedby={`${id}-help`} onCancel={close}>
+    <h2 id={`${id}-title`}>Copy message manually</h2>
+    <p id={`${id}-help`}>Choose Select message, then press Ctrl+C or Command+C. Paste into Gmail&apos;s message body with plain text mode off. Enter the subject and recipients separately. Gmail may change formatting or omit embedded images; review and send yourself a test email.</p>
+    <button type="button" onClick={selectMessage} disabled={!ready}>Select message</button>
+    {selectionError && <p role="alert">{selectionError}</p>}
+    <iframe ref={frame} title="Message for manual copying" sandbox="allow-same-origin" referrerPolicy="no-referrer"
+      srcDoc={message.html} onLoad={() => setReady(true)} />
+    <details>
+      <summary>Plain-text alternative</summary>
+      <p>Select the text below and press Ctrl+C or Command+C. This version has no formatting or images.</p>
+      <textarea aria-label="Plain-text message" readOnly value={message.text} onFocus={event => event.currentTarget.select()} />
+    </details>
+    <div className="dialog-actions"><button type="button" autoFocus onClick={close}>Close</button></div>
+  </dialog>;
+}
+
 export function App() {
   const [initial] = useState(readDraft);
   const [doc, setDoc] = useState(initial.doc);
@@ -48,6 +87,8 @@ export function App() {
   const [confirmation, setConfirmation] = useState<Confirmation>();
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
+  const [copying, setCopying] = useState(false);
+  const [manualCopy, setManualCopy] = useState<ReturnType<typeof renderNewsletter>>();
   const importRef = useRef<HTMLInputElement>(null);
   const previewRef = useRef<HTMLIFrameElement>(null);
   const validation = useMemo(() => newsletterSchema.safeParse(doc), [doc]);
@@ -159,6 +200,23 @@ export function App() {
       setError(`Export failed. ${cause instanceof Error ? cause.message : String(cause)}`);
     }
   }
+  async function copyMessage() {
+    setError(''); setNotice(''); setCopying(true);
+    const message = preview;
+    try {
+      if (!window.isSecureContext || !navigator.clipboard?.write || typeof ClipboardItem === 'undefined') {
+        throw new Error('Formatted clipboard copying is unavailable in this browser or page context.');
+      }
+      await navigator.clipboard.write([new ClipboardItem({
+        'text/html': new Blob([message.html], { type: 'text/html' }),
+        'text/plain': new Blob([message.text], { type: 'text/plain' }),
+      })]);
+      setNotice('Message copied. Paste into Gmail\'s message body with plain text mode off; enter the subject and recipients separately. Gmail may change formatting or omit embedded images. Review and send yourself a test email.');
+    } catch (cause) {
+      setError(`Copy failed. ${cause instanceof Error ? cause.message : String(cause)} Use the manual copy dialog instead.`);
+      setManualCopy(message);
+    } finally { setCopying(false); }
+  }
   function downloadReference(kind: 'schema' | 'example') {
     setError(''); setNotice('');
     try {
@@ -212,6 +270,8 @@ export function App() {
         <span className="privacy-badge">Local only <span aria-hidden="true">/</span> No account</span>
         <button type="button" onClick={() => importRef.current?.click()}>Import JSON</button>
         <button type="button" onClick={() => download('json')} disabled={!validation.success}>Save JSON</button>
+        <button type="button" onClick={() => void copyMessage()} disabled={!validation.success || copying}
+          title="Copy the formatted email body for pasting into Gmail">{copying ? 'Copying...' : 'Copy message'}</button>
         <button type="button" className="primary" onClick={() => download('eml')} disabled={!validation.success}>Export to Outlook <span aria-hidden="true">&#8599;</span></button>
         <input ref={importRef} className="sr-only" type="file" accept=".json,application/json" aria-label="Import newsletter JSON"
           onChange={event => {
@@ -318,6 +378,12 @@ export function App() {
           <h3>The inbox essentials</h3>
           <Field label="Email subject" value={doc.subject} onChange={subject => setDoc(old => ({ ...old, subject }))} />
           <Field label="Preview text" value={doc.preheader} onChange={preheader => setDoc(old => ({ ...old, preheader }))} hint="A short preheader that may appear next to the subject in an inbox." />
+          <details className="export-notes"><summary>Copy to Gmail</summary>
+            <p><strong>Copy message</strong> copies the email body as formatted HTML with a plain-text alternative, not the editor controls. In Gmail, turn off <strong>Plain text mode</strong> and paste with Ctrl+V or Command+V. Enter the subject and recipients separately. Nothing is sent automatically and no Gmail connection is needed.</p>
+            <p>Clipboard access usually requires HTTPS or localhost and browser permission. If unavailable or blocked, a manual copy dialog opens; you can also open it below.</p>
+            <p>Gmail may alter styles, tables, spacing, and responsive layouts. Local images and video thumbnails use embedded data URLs, which Gmail may strip; clipboard copying does not attach or upload them. Insert missing images in Gmail and send yourself a test email. Video links remain links, not playable videos.</p>
+            <button type="button" onClick={() => setManualCopy(preview)} disabled={!validation.success}>Copy manually</button>
+          </details>
           <details className="export-notes"><summary>About Outlook export</summary>
             <p>Export to Outlook downloads an <strong>.eml</strong> file containing HTML and plain text. It never sends email.</p>
             <p>Open the file with Outlook. The draft hint is best effort: some versions open a received message instead of an editable draft. Where available, use <strong>Actions &gt; Edit Message</strong> or forward the message, then review the result before sending.</p>
@@ -372,5 +438,6 @@ export function App() {
     </main>
     </>}
     {confirmation && <ConfirmDialog confirmation={confirmation} close={() => setConfirmation(undefined)} />}
+    {manualCopy && <ManualCopyDialog message={manualCopy} close={() => setManualCopy(undefined)} />}
   </div>;
 }
